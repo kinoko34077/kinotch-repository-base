@@ -216,4 +216,4 @@ B0–B1.3 (#67–#70)、B2 source候補 (#71)、固定origin/隔離Git/統合Rou
 - Base self-tests: .kinotch/tests/run-tests.ps1
 - Hosted Base v0.5.13 acceptance gate: Verify #292 (`36322175070`) passed on Ubuntu PowerShell Core, Windows PowerShell Core, and Windows PowerShell 5.1. The Base self-tests passed 111/111 and command-runner regressions passed 8/8 in all three jobs, including reparse traversal protection, stale native exit handling, and compound native exit propagation.
 
-共通host入口のSeed parameter setは既存承認sessionを再利用する候補。正式Verify・保護host・devflow Bootstrapのproduction providerは未受入。
+共通host入口のSeed parameter set (#84) は既存承認sessionを再利用するsource受入済み実装。機械用seed CLIの接続はsource候補。正式Verify・保護host・devflow Bootstrapのproduction providerは未受入。
