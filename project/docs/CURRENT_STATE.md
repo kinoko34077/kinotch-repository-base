@@ -185,7 +185,7 @@ Behavioral baseline: v0.5.24 remains the accepted release. v0.5.27 is a source c
 
 ## 参照型Baseの開発（#66）
 
-B0–B1.3 (#67–#70)、B2 source候補 (#71)、固定origin/隔離Git/統合Router/非破壊移行判定 (#72)、独立stageでの移行候補・検証・復元 (#73) はmainへ限定受入済み。既存利用者の配布方式・正式Base v0.5.24は未変更。信頼済み承認源・host保護・本番入口/実consumer採用は未受入であり、本番利用可能とは扱わない。設計・検証範囲はADR0006、#66を参照。
+B0–B1.3 (#67–#70)、B2 source候補 (#71)、固定origin/隔離Git/統合Router/非破壊移行判定 (#72)、独立stageでの移行候補・検証・復元 (#73)、固定供給・host入口・新規Project seed (#76/#77) はmainへsource限定受入済み。既存利用者の配布方式・正式Base v0.5.24は未変更。信頼済み承認源・host保護・本番入口/実consumer採用は未受入であり、本番利用可能とは扱わない。設計・検証範囲はADR0006、#66を参照。
 
 ## Next work
 
@@ -215,3 +215,5 @@ B0–B1.3 (#67–#70)、B2 source候補 (#71)、固定origin/隔離Git/統合Rou
 - Smoke entry: knt smoke
 - Base self-tests: .kinotch/tests/run-tests.ps1
 - Hosted Base v0.5.13 acceptance gate: Verify #292 (`36322175070`) passed on Ubuntu PowerShell Core, Windows PowerShell Core, and Windows PowerShell 5.1. The Base self-tests passed 111/111 and command-runner regressions passed 8/8 in all three jobs, including reparse traversal protection, stale native exit handling, and compound native exit propagation.
+
+共通host入口のSeed parameter setは既存承認sessionを再利用する候補。正式Verify・保護host・devflow Bootstrapのproduction providerは未受入。

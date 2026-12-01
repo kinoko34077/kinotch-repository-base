@@ -166,6 +166,41 @@ try {
         $newSeed.files["project/defaults.json"] -cne $seedDefaults -or $newSeed.files["project/docs/SPEC.md"] -cne "# Explicit Project" -or
         $newSeed.files[".github/workflows/verify.yml"] -cne "# fixture workflow only" -or
         @($newSeed.files.Keys | Where-Object {$_ -like ".kinotch/*"}).Count -ne 0) {throw "Reference seed content or identity mismatch"}
+    # The same protected host entry must also serve a new repository without
+    # a consumer root. Do not recreate identity/resolution in Bootstrap.
+    $hostSeedArgs = $hostInvocation.Clone()
+    $hostSeedArgs.Remove("ConsumerRoot")
+    $hostSeedArgs.ManifestJson=$seedJson
+    $hostSeedArgs.DefaultsJson=$seedDefaults
+    $hostSeedArgs.Specification="# Explicit Project"
+    $hostSeedArgs.TrustedVerifyContent="# fixture workflow only"
+    $hostDecision.mode="CURRENT"
+    $hostSeed=Invoke-KntBaseHostCommand @hostSeedArgs -Seed
+    if ($hostCalls.resolve -ne 4 -or $hostSeed.commit -cne $commitB -or
+        $hostSeed.repository -cne "kinoko34077/kinotch-repository-base" -or
+        $hostSeed.repository_id -ne 1380962239 -or $hostSeed.mode -cne "CURRENT" -or
+        $hostSeed.doctor_exit_code -ne 0 -or $hostSeed.files.Count -ne $newSeed.files.Count) {
+        throw "Common host seed identity or resolution count mismatch"
+    }
+    foreach ($path in $newSeed.files.Keys) {
+        if ($hostSeed.files[$path] -cne $newSeed.files[$path]) { throw "Common host seed diverged: $path" }
+    }
+    $hostDecision.mode="OFFLINE"
+    $hostSeedRejected=$false
+    try { Invoke-KntBaseHostCommand @hostSeedArgs -Seed | Out-Null }
+    catch { if ($_.Exception.Message -notmatch "CURRENT admission") { throw }; $hostSeedRejected=$true }
+    if (-not $hostSeedRejected -or $hostCalls.resolve -ne 5) { throw "Common host seed accepted offline" }
+    $hostDecision.mode="CURRENT"
+    $badHostSeedArgs=$hostSeedArgs.Clone()
+    $badHostSeedArgs.TrustedVerifyContent=" "
+    $hostSeedRejected=$false
+    try { Invoke-KntBaseHostCommand @badHostSeedArgs -Seed | Out-Null }
+    catch { if ($_.Exception.Message -notmatch "Trusted Verify seed unavailable") { throw }; $hostSeedRejected=$true }
+    if (-not $hostSeedRejected -or $hostCalls.resolve -ne 5 -or
+        @(Get-ChildItem -LiteralPath $trustedHostRoot -Filter "seed-*").Count -ne 0 -or
+        @(Get-ChildItem -LiteralPath $trustedHostRoot -Filter "session-*").Count -ne 0) {
+        throw "Common host seed failed to reject missing Verify before resolution or leaked stage"
+    }
     # A user-declared path absent from the persisted seed must fail closed.
     # Do not silently remove an explicit path or create temporary-only dirs.
     $seedManifest.paths | Add-Member -NotePropertyName source -NotePropertyValue "src/" -Force
