@@ -23,3 +23,5 @@
 ## 新規Project seedの共通供給
 
 `Invoke-KntReferenceSeedSession` は既存の承認済みsnapshot sessionを一回利用し、固定10pathの新規Project seedを返す。中央AGENTS/knt.cmdと既存Project docs/contract templatesを読み、明示manifest/defaults/specは保持、正式Verify内容は信頼済みhost（#1121 owner）からのみ供給。標準初期pathに限定し、独立stageで既存doctorの中央index/Schema/互換/ローカル必須物の検査を通す。Project commandは実行しない。CURRENT以外/不足素材/非互換/必要なhost asset不足は拒否、stageを消去する。seed結果はdevflow #1168/#1169が消費する形式であり、新規repoの書込・実運用provider配線・CI証拠の真正性は別責務。
+
+信頼済みhostの同じ `Invoke-KntBaseHostCommand` に `-Seed` を選択できるsource候補。新規repoのため `ConsumerRoot` は指定せず、hostが保持する `HostRoot` 内に既存seed stageを生成し、既存sessionの固定Base identity・承認済みsnapshot・doctorを再利用する。`ManifestJson` / `DefaultsJson` / `Specification` はProjectデータ、`TrustedVerifyContent` はhost固定の正式供給物であり、Bootstrap Requestから受け付けない。fixtureでのみ接続を確認する。既存Command/Verificationと排他的、空のVerify・OFFLINEは拒否する。正式provider、host profile設置、正式Verify採用、実repo作成は未受入。

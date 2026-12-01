@@ -147,20 +147,32 @@ function Invoke-KntBaseHostCommand {
         [Parameter(Mandatory=$true)][string]$HostRoot,
         [Parameter(Mandatory=$true)][string]$GitExecutable,
         [Parameter(Mandatory=$true)][string]$PowerShellExecutable,
-        [Parameter(Mandatory=$true)][string]$ConsumerRoot,
+        [Parameter(Mandatory=$true,ParameterSetName="Command")]
+        [Parameter(Mandatory=$true,ParameterSetName="Verification")][string]$ConsumerRoot,
         [Parameter(Mandatory=$true)][string]$Channel,
         [Parameter(Mandatory=$true)][string]$PolicyRevision,
         [Parameter(Mandatory=$true)][scriptblock]$ResolveApproved,
         [string]$PinnedCommit = "",
         [Parameter(Mandatory=$true,ParameterSetName="Command")][string]$Command,
         [Parameter(ParameterSetName="Command")][AllowEmptyCollection()][AllowEmptyString()][string[]]$Arguments = @(),
-        [Parameter(Mandatory=$true,ParameterSetName="Verification")][switch]$Verification
+        [Parameter(Mandatory=$true,ParameterSetName="Verification")][switch]$Verification,
+        [Parameter(Mandatory=$true,ParameterSetName="Seed")][switch]$Seed,
+        [Parameter(Mandatory=$true,ParameterSetName="Seed")][string]$ManifestJson,
+        [Parameter(Mandatory=$true,ParameterSetName="Seed")][string]$DefaultsJson,
+        [Parameter(ParameterSetName="Seed")][AllowEmptyString()][string]$Specification = "",
+        [Parameter(Mandatory=$true,ParameterSetName="Seed")][string]$TrustedVerifyContent
     )
     Assert-KntReferenceDirectory $HostRoot
-    Assert-KntReferenceDirectory $ConsumerRoot
-    if ((Test-KntProjectPathContained -Root $HostRoot -Candidate $ConsumerRoot -AllowRoot) -or
-        (Test-KntProjectPathContained -Root $ConsumerRoot -Candidate $HostRoot -AllowRoot)) {
-        throw "Trusted host root and consumer must be independent"
+    if ($PSCmdlet.ParameterSetName -eq "Seed") {
+        if (-not $Seed) { throw "Seed mode must be explicitly selected" }
+        if ([string]::IsNullOrWhiteSpace($TrustedVerifyContent)) { throw "Trusted Verify seed unavailable" }
+    }
+    else {
+        Assert-KntReferenceDirectory $ConsumerRoot
+        if ((Test-KntProjectPathContained -Root $HostRoot -Candidate $ConsumerRoot -AllowRoot) -or
+            (Test-KntProjectPathContained -Root $ConsumerRoot -Candidate $HostRoot -AllowRoot)) {
+            throw "Trusted host root and consumer must be independent"
+        }
     }
     $baseHostParameters = @{
         HostRoot=$HostRoot; GitExecutable=$GitExecutable
@@ -169,6 +181,15 @@ function Invoke-KntBaseHostCommand {
         ResolveApproved=$ResolveApproved; PinnedCommit=$PinnedCommit
     }
     $baseHostSession = {param($callback) Invoke-KntPublicReferenceSession @baseHostParameters -UseSnapshot $callback}
+    # Bootstrap has no consumer directory yet. Reuse the same fixed Base
+    # identity and approved snapshot session; stage only inside the host root.
+    # TrustedVerifyContent is supplied by the protected host, never the request.
+    if ($PSCmdlet.ParameterSetName -eq "Seed") {
+        Invoke-KntReferenceSeedSession -InvokeSession $baseHostSession -ScratchRoot $HostRoot `
+            -PowerShellExecutable $PowerShellExecutable -ManifestJson $ManifestJson `
+            -DefaultsJson $DefaultsJson -Specification $Specification -TrustedVerifyContent $TrustedVerifyContent
+        return
+    }
     $adapter = @{InvokeSession=$baseHostSession;ConsumerRoot=$ConsumerRoot;PowerShellExecutable=$PowerShellExecutable}
     if ($PSCmdlet.ParameterSetName -eq "Verification") {
         if (-not $Verification) { throw "Verification mode must be explicitly selected" }
