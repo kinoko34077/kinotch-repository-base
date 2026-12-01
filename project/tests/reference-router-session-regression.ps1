@@ -233,7 +233,7 @@ try {
     $profileText = @'
 $fixtureProfile = Get-Content -LiteralPath (Join-Path $PSScriptRoot "fixture-decision.json") -Raw -Encoding UTF8 | ConvertFrom-Json
 $fixtureDecision = $fixtureProfile.decision
-return @{GitExecutable=$fixtureProfile.git;Channel="fixture";PolicyRevision="fixture";ResolveApproved=({param($r,$c,$p,$pin) $fixtureDecision}.GetNewClosure())}
+return @{GitExecutable=$fixtureProfile.git;Channel="fixture";PolicyRevision="fixture";ResolveApproved=({param($r,$c,$p,$pin) $fixtureDecision}.GetNewClosure());TrustedVerifyContent="# fixture workflow only"}
 '@
     [IO.File]::WriteAllText($profile,$profileText,(New-Object System.Text.UTF8Encoding($false)))
     $cli = Join-Path $install "project/src/reference-cli.ps1"
@@ -257,12 +257,46 @@ return @{GitExecutable=$fixtureProfile.git;Channel="fixture";PolicyRevision="fix
         ($cliResult -join " ") -notmatch "commit=$commitB mode=CURRENT exit=0") {throw "CLI did not preserve argument data and identity"}
     $cliResult=Run-ReferenceCli @("verification") 0
     if (($cliResult -join " ") -notmatch "step=verify exit=0") {throw "CLI verification did not complete"}
+    # Machine-only seed transport uses the same protected profile and host.
+    # The input cannot choose Verify, pin, resolver or path.
+    function Encode-SeedText([string]$value) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($value)) }
+    function Run-SeedCli($payload,[int]$expectedCode) {
+        $previousPreference=$ErrorActionPreference
+        $previousConsole=[Console]::OutputEncoding
+        try {
+            $ErrorActionPreference="Continue"
+            [Console]::OutputEncoding=New-Object System.Text.UTF8Encoding($false)
+            $cliOutput=@(($payload | ConvertTo-Json -Depth 5 -Compress) | & $hostExe -NoProfile -ExecutionPolicy Bypass -File $cli --seed 2>&1)
+            $cliCode=$LASTEXITCODE
+        } finally {
+            $ErrorActionPreference=$previousPreference
+            [Console]::OutputEncoding=$previousConsole
+        }
+        if ($cliCode -ne $expectedCode) {throw "Seed CLI exit mismatch: expected $expectedCode, got $cliCode"}
+        if ($cliCode -eq 0) { return (($cliOutput -join "`n") | ConvertFrom-Json -ErrorAction Stop) }
+    }
+    $unicodeSpec="# " + [char]0x65e5 + [char]0x672c + "`r`n2026-12-01T00:00:00Z"
+    $seedPacket=@{manifest_b64=(Encode-SeedText $seedJson);defaults_b64=(Encode-SeedText $seedDefaults);specification_b64=(Encode-SeedText $unicodeSpec)}
+    $cliSeed=Run-SeedCli $seedPacket 0
+    if ($cliSeed.commit -cne $commitB -or $cliSeed.mode -cne "CURRENT" -or $cliSeed.doctor_exit_code -ne 0 -or
+        @($cliSeed.files.PSObject.Properties.Name).Count -ne 10 -or
+        $cliSeed.files.'project/project.json' -cne $seedJson -or $cliSeed.files.'project/defaults.json' -cne $seedDefaults -or
+        $cliSeed.files.'project/docs/SPEC.md' -cne $unicodeSpec -or
+        $cliSeed.files.'.github/workflows/verify.yml' -cne "# fixture workflow only") { throw "Machine seed CLI data or host Verify mismatch" }
+    $badPacket=$seedPacket.Clone(); $badPacket.verify_b64=(Encode-SeedText "untrusted")
+    Run-SeedCli $badPacket 1 | Out-Null
+    $badPacket=$seedPacket.Clone(); $badPacket.defaults_b64="not base64!"
+    Run-SeedCli $badPacket 1 | Out-Null
     Write-CliDecision $commitA "CURRENT"
     $cliResult=Run-ReferenceCli @("doctor") 1
     if (($cliResult -join " ") -notmatch "commit=$commitA mode=CURRENT exit=1") {throw "CLI failure identity lost"}
     Write-CliDecision $commitB "OFFLINE"
     Run-ReferenceCli @("verification") 1 | Out-Null
     Run-ReferenceCli @("doctor") 0 | Out-Null
+    Run-SeedCli $seedPacket 1 | Out-Null
+    Write-CliDecision $commitB "CURRENT"
+    [IO.File]::WriteAllText($profile,$profileText.Replace(';TrustedVerifyContent="# fixture workflow only"',''),(New-Object System.Text.UTF8Encoding($false)))
+    Run-SeedCli $seedPacket 1 | Out-Null
     Remove-Item -LiteralPath $profile -Force
     Run-ReferenceCli @("doctor") 1 | Out-Null
     if (@(Get-ChildItem -LiteralPath $trustedHostRoot -Filter "session-*").Count -ne 0) {throw "CLI leaked session"}
