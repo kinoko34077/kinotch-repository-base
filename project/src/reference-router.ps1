@@ -239,7 +239,9 @@ function Get-KntReferenceProjectSeed {
     foreach ($path in $templateMap.Keys) {
         $template = Assert-KntSafePath -Root $SnapshotRoot -Candidate (Join-Path $SnapshotRoot $templateMap[$path]) -Description "Reference seed template"
         if (-not (Test-Path -LiteralPath $template -PathType Leaf)) { throw "Required central seed template missing" }
-        $files[$path] = Get-Content -LiteralPath $template -Raw -Encoding UTF8
+        # Read plain strings: Get-Content adds provider metadata in Windows
+        # PowerShell 5.1, which expands into objects during JSON serialization.
+        $files[$path] = [IO.File]::ReadAllText($template,[Text.Encoding]::UTF8)
     }
     $files["project/docs/CURRENT_STATE.md"] = $files["project/docs/CURRENT_STATE.md"].Replace(
         "Repository initialized from KiNoTch. Repository Base template.",
