@@ -61,6 +61,6 @@ $profile = @{
 }
 $verifyPath = Assert-KntSafePath -Root $profileRoot -Candidate (Join-Path $profileRoot "verify.yml") -Description "Trusted Verify material"
 if (Test-Path -LiteralPath $verifyPath -PathType Leaf) {
-    $profile.TrustedVerifyContent = Get-Content -LiteralPath $verifyPath -Raw -Encoding UTF8
+    $profile.TrustedVerifyContent = [IO.File]::ReadAllText($verifyPath,[Text.Encoding]::UTF8)
 }
 return $profile

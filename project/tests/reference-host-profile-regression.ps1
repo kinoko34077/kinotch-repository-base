@@ -65,6 +65,24 @@ print(json.dumps({"status":"RESOLVED","repository":"fixture/base","repository_id
     [IO.File]::WriteAllText((Join-Path $temp "verify.yml"),"# trusted Verify fixture")
     $withVerify = & $profilePath
     if ($withVerify.TrustedVerifyContent -cne "# trusted Verify fixture") { throw "Trusted Verify mismatch" }
+    # Windows PS5.1 Get-Content -Raw carries PSPath/PSDrive metadata.
+    # Exercise the actual ten-path producer and shallow wire serialization,
+    # which must keep every value a string without any filesystem metadata.
+    . (Join-Path $root "project/src/reference-router.ps1")
+    $seedScratch = Join-Path $temp "seed-scratch"
+    New-Item -ItemType Directory -Path $seedScratch | Out-Null
+    $manifest = [IO.File]::ReadAllText((Join-Path $root ".kinotch/tests/fixtures/valid-minimal/project.json"),[Text.Encoding]::UTF8) | ConvertFrom-Json
+    $manifest.paths.PSObject.Properties.Remove("source")
+    $manifest.paths.PSObject.Properties.Remove("tests")
+    $manifest.paths | Add-Member -NotePropertyName defaults -NotePropertyValue "defaults.json" -Force
+    $manifestJson = $manifest | ConvertTo-Json -Depth 20
+    $seed = Get-KntReferenceProjectSeed -SnapshotRoot $root -Commit ("b"*40) -Mode CURRENT -ScratchRoot $seedScratch -PowerShellExecutable (Get-Process -Id $PID).Path -ManifestJson $manifestJson -DefaultsJson '{"schema_version":1,"packs":{}}' -Specification "# Fixture" -TrustedVerifyContent $withVerify.TrustedVerifyContent
+    $wire = (ConvertTo-Json -InputObject $seed.files -Depth 2 -Compress) | ConvertFrom-Json
+    if (@($wire.PSObject.Properties).Count -ne 10) { throw "Seed wire path count mismatch" }
+    foreach ($property in $wire.PSObject.Properties) {
+        if ($property.Value -isnot [string] -or $property.Value -cne $seed.files[$property.Name]) { throw "Seed wire must contain plain strings: $($property.Name)" }
+    }
+    if (@(Get-ChildItem -LiteralPath $seedScratch -Force).Count -ne 0) { throw "Seed stage leaked" }
     $config["consumer_override"]="forbidden"
     Write-ProfileConfig
     Assert-ProfileRejected { & $profilePath }
