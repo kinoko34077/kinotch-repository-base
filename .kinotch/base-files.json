@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "base_version": "0.5.27",
+  "base_version": "0.5.28",
   "files": [
     {
       "path": ".editorconfig",
@@ -24,7 +24,7 @@
     },
     {
       "path": ".kinotch/BASE_VERSION",
-      "sha256": "2cf614cfe5b5b03579f596719e1dfa8582549ac4759b7f3376598bdbb7e7ee0d"
+      "sha256": "4642f735a5ac81c8e63dbb5b024a25002de109e24c8c0c8f8b5e6a62e6000e0e"
     },
     {
       "path": ".kinotch/DEVELOPMENT_FLOW.md",
@@ -188,7 +188,7 @@
     },
     {
       "path": ".kinotch/scripts/knt.ps1",
-      "sha256": "01de860fea1a776202ed4aa644aa21d545bb081a9a6babc5d18c31167499747d"
+      "sha256": "e5eec799ec6d1cc42c0be7adb30fe2c4461bef9c92f4c26b39ea200f8b4c6883"
     },
     {
       "path": ".kinotch/scripts/maintenance-patches.ps1",
