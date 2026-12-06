@@ -1,10 +1,12 @@
 # Current State
 
-Base version: `0.5.27` (source candidate; release/Canary acceptance pending)
+Base version: `0.5.28` (source candidate; release/Canary acceptance pending)
 
 Behavioral baseline: v0.5.24 remains the accepted release. v0.5.27 is a source candidate adding explicit reference-mode Default paths and diagnostics; normal legacy behavior and existing consumer adoption are not changed. The v0.5.23 bounded maintenance-patch source snapshot hashing remains explicitly ordinal/culture-independent, preserving identical provenance across Linux and Windows cultures. It retains the v0.5.22 Windows path/platform hardening and the accepted maintenance-patch provenance chain.
 
 ## Implemented
+
+- Windows PowerShell 5.1の構造化native `.exe`引数を直接伝達する修正候補（#89）。埋込引用符・空引数・空白・末尾backslash・非0終了を現在の実行エンジンで回帰確認。既存release/固定参照pinは別受入まで不変。
 
 - Base / Project physical boundary
 - Base自身のREADME、Project Manifest、SPEC、CURRENT_STATE

@@ -1503,6 +1503,57 @@ function Get-ManifestPathValue($Manifest, [string]$Name, [string]$Default) {
     return [string]$value
 }
 
+# Windows PowerShell 5.1's native binder strips embedded quotation marks and
+# drops empty arguments. Build the conventional Windows executable argv once,
+# without invoking a shell or interpreting any argument as PowerShell code.
+function ConvertTo-KntWindowsNativeArgument([AllowEmptyString()][string]$Value) {
+    if ($Value.Length -gt 0 -and $Value -notmatch '[\s"]') { return $Value }
+    $quoted = New-Object System.Text.StringBuilder
+    [void]$quoted.Append('"')
+    $slashes = 0
+    foreach ($character in $Value.ToCharArray()) {
+        if ($character -eq '\') { $slashes++; continue }
+        if ($character -eq '"') {
+            [void]$quoted.Append(('\' * ($slashes * 2 + 1)))
+        }
+        elseif ($slashes -gt 0) {
+            [void]$quoted.Append(('\' * $slashes))
+        }
+        $slashes = 0
+        [void]$quoted.Append($character)
+    }
+    if ($slashes -gt 0) { [void]$quoted.Append(('\' * ($slashes * 2))) }
+    [void]$quoted.Append('"')
+    return $quoted.ToString()
+}
+
+function Invoke-KntWindowsNativeExecutable([string]$Executable, [string]$WorkingDirectory, [AllowEmptyCollection()][string[]]$Arguments) {
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = $Executable
+    $start.WorkingDirectory = $WorkingDirectory
+    $start.Arguments = (@($Arguments | ForEach-Object { ConvertTo-KntWindowsNativeArgument $_ }) -join ' ')
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.StandardOutputEncoding = [Console]::OutputEncoding
+    $start.StandardErrorEncoding = [Console]::OutputEncoding
+    $process = New-Object System.Diagnostics.Process
+    $process.StartInfo = $start
+    try {
+        if (-not $process.Start()) { throw "Native executable did not start" }
+        # Drain both streams concurrently; a full stderr buffer must not block
+        # the process while stdout is being read. Exit status is authoritative.
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $global:LASTEXITCODE = $process.ExitCode
+        foreach ($stream in @($stdout.GetAwaiter().GetResult(), $stderr.GetAwaiter().GetResult())) {
+            if ($stream.Length -gt 0) { $stream.TrimEnd([char[]]@("`r","`n")) -split '\r?\n' }
+        }
+    }
+    finally { $process.Dispose() }
+}
+
 function Invoke-ProjectCommand($Manifest, [string]$Name) {
     $spec = Resolve-Command $Manifest $Name
     if (-not $spec) {
@@ -1554,7 +1605,17 @@ function Invoke-ProjectCommand($Manifest, [string]$Name) {
                     # Native stderr is intentionally merged into output so the
                     # existing Windows PowerShell diagnostic behavior is preserved.
                     # Its process exit code remains the source of truth.
-                    $commandOutput = @(& $spec.exec @invokeArgs 2>&1)
+                    # Preserve the existing binder for scripts, cmdlets, batch
+                    # launchers and pwsh. Only Windows PowerShell 5.1 native
+                    # executables need the direct argv transport.
+                    if ($PSVersionTable.PSEdition -eq "Desktop" -and (Test-KntWindowsPlatform) -and
+                        [IO.Path]::GetExtension($resolvedCommand.Path) -ieq ".exe" -and
+                        [IO.Path]::GetFileName($resolvedCommand.Path) -notin @("cmd.exe","cscript.exe","find.exe","sqlcmd.exe","wscript.exe")) {
+                        $commandOutput = @(Invoke-KntWindowsNativeExecutable -Executable $resolvedCommand.Path -WorkingDirectory $cwd -Arguments ([string[]]$invokeArgs))
+                    }
+                    else {
+                        $commandOutput = @(& $spec.exec @invokeArgs 2>&1)
+                    }
                 }
                 else {
                     # Do not infer command errors from the process-wide Error list:

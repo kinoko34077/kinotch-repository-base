@@ -130,6 +130,44 @@ Assert-Exit -Name "verify cannot pass an unhandled PowerShell error" -Command "v
     $manifest.commands.verify = [pscustomobject]@{ run = "Write-Error 'verify-failure'"; cwd = "." }
 } -AcceptExit { param($code) $code -ne 0 }
 
+# Actual native argv, not a quoting-only unit test. The current engine
+# must reach Python with exact embedded quotes, empty and trailing slashes.
+Assert-Exit -Name "structured native argv round trips inline quotes and empty arguments" -Command "test" -Prepare {
+    param($manifest, $root)
+    $python = (Get-Command python,python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Path
+    if (-not $python) { throw "Python runtime required for the native argv regression" }
+    $payload = 'import sys; assert sys.argv[1:] == ["", "a b", ''say "hello"'', "trailing\\", "space trail\\", ''x\\"y''], repr(sys.argv)'
+    $manifest.commands.test = [pscustomobject]@{
+        exec = $python
+        args = @("-c", $payload, "", "a b", 'say "hello"', 'trailing\', 'space trail\', 'x\"y')
+        cwd = "."
+        forward_args = $false
+    }
+} -AcceptExit { param($code) $code -eq 0 }
+
+Assert-Exit -Name "structured native argv retains nonzero exit and stderr" -Command "test" -Prepare {
+    param($manifest, $root)
+    $python = (Get-Command python,python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Path
+    if (-not $python) { throw "Python runtime required for the native argv regression" }
+    $manifest.commands.test = [pscustomobject]@{
+        exec = $python
+        args = @("-c", 'import sys; assert sys.argv[1] == ''"x"''; print("diagnostic", file=sys.stderr); sys.exit(17)', '"x"')
+        cwd = "."
+        forward_args = $false
+    }
+} -AcceptExit { param($code) $code -eq 17 }
+
+if ($env:OS -eq "Windows_NT") {
+    Assert-Exit -Name "structured cmd.exe retains its original command-line parser" -Command "test" -Prepare {
+        param($manifest, $root)
+        $cmd = (Get-Command cmd.exe -CommandType Application -ErrorAction Stop).Path
+        $path = Join-Path $root "job with spaces.cmd"
+        [IO.File]::WriteAllText($path, "@echo off`r`nexit /b 19`r`n")
+        $rawCommand = 'call "' + $path + '"'
+        $manifest.commands.test = [pscustomobject]@{ exec=$cmd; args=@("/d", "/s", "/c", $rawCommand); cwd="."; forward_args=$false }
+    } -AcceptExit { param($code) $code -eq 19 }
+}
+
 Write-Host "Command-runner regression summary: passed=$Passed failed=$Failed"
 if ($Failed -gt 0) { exit 1 }
 exit 0
