@@ -4,6 +4,18 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root ".kinotch/scripts/path-containment.ps1")
 . (Join-Path $root "project/src/reference-snapshot.ps1")
+# In a real Git checkout the template's canonical blob must match the
+# repository text attributes. A CRLF blob written through the Contents API
+# otherwise makes a fresh checkout dirty, even though the cmd text is correct.
+if ($env:GITHUB_ACTIONS -eq "true") {
+    $gitForEol = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+    $entry = @(& $gitForEol -C $root ls-files --eol -- project/templates/reference/knt.cmd)
+    if ($LASTEXITCODE -ne 0 -or $entry.Count -ne 1 -or
+        $entry[0] -cnotmatch '\Ai/lf\s+w/crlf\s+attr/text eol=crlf\s+project/templates/reference/knt\.cmd\z') {
+        throw "Reference cmd template must have an LF Git blob and CRLF checkout: $($entry -join '; ')"
+    }
+    Write-Host "[PASS] Reference cmd template canonical Git/checkout line endings"
+}
 $python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $python) { $python = Get-Command python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 }
 if (-not $python) {
