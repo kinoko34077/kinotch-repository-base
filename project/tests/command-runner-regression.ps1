@@ -157,6 +157,17 @@ Assert-Exit -Name "structured native argv retains nonzero exit and stderr" -Comm
     }
 } -AcceptExit { param($code) $code -eq 17 }
 
+if ($env:OS -eq "Windows_NT") {
+    Assert-Exit -Name "structured cmd.exe retains its original command-line parser" -Command "test" -Prepare {
+        param($manifest, $root)
+        $cmd = (Get-Command cmd.exe -CommandType Application -ErrorAction Stop).Path
+        $path = Join-Path $root "job with spaces.cmd"
+        [IO.File]::WriteAllText($path, "@echo off`r`nexit /b 19`r`n")
+        $rawCommand = 'call "' + $path + '"'
+        $manifest.commands.test = [pscustomobject]@{ exec=$cmd; args=@("/d", "/s", "/c", $rawCommand); cwd="."; forward_args=$false }
+    } -AcceptExit { param($code) $code -eq 19 }
+}
+
 Write-Host "Command-runner regression summary: passed=$Passed failed=$Failed"
 if ($Failed -gt 0) { exit 1 }
 exit 0

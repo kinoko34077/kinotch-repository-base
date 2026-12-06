@@ -60,7 +60,7 @@
     },
     {
       "path": ".kinotch/maintenance-patches.json",
-      "sha256": "14b039cfc5d054bc406d757531f646a11dd7df8b31cf8024b70eba97b50ee31a"
+      "sha256": "37439597af9745055cab70fadaa19b697471645ae44a3f5ecd57351dde59018f"
     },
     {
       "path": ".kinotch/maintenance-patches/verify-checkout-v4-immutable-from-0.3.8/knt.ps1",
@@ -188,7 +188,7 @@
     },
     {
       "path": ".kinotch/scripts/knt.ps1",
-      "sha256": "e5eec799ec6d1cc42c0be7adb30fe2c4461bef9c92f4c26b39ea200f8b4c6883"
+      "sha256": "0a5cd6ae94ac75a9798297fc35f9434f60c73dc4ef6e1ef2432b620c9a26ea9b"
     },
     {
       "path": ".kinotch/scripts/maintenance-patches.ps1",

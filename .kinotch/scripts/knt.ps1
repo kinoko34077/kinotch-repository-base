@@ -1609,7 +1609,8 @@ function Invoke-ProjectCommand($Manifest, [string]$Name) {
                     # launchers and pwsh. Only Windows PowerShell 5.1 native
                     # executables need the direct argv transport.
                     if ($PSVersionTable.PSEdition -eq "Desktop" -and (Test-KntWindowsPlatform) -and
-                        [IO.Path]::GetExtension($resolvedCommand.Path) -ieq ".exe") {
+                        [IO.Path]::GetExtension($resolvedCommand.Path) -ieq ".exe" -and
+                        [IO.Path]::GetFileName($resolvedCommand.Path) -notin @("cmd.exe","cscript.exe","find.exe","sqlcmd.exe","wscript.exe")) {
                         $commandOutput = @(Invoke-KntWindowsNativeExecutable -Executable $resolvedCommand.Path -WorkingDirectory $cwd -Arguments ([string[]]$invokeArgs))
                     }
                     else {
